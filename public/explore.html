@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aura — Explore</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav>
+    <a class="brand" href="/feed">
+      <span class="brand-icon">A</span> Aura
+    </a>
+    <div class="nav-links">
+      <a href="/feed">Feed</a>
+      <a href="/explore" class="active">Explore</a>
+      <a href="#" id="nav-profile">Profile</a>
+    </div>
+    <div class="nav-right">
+      <span class="nav-badge mono" id="nav-user"></span>
+      <button class="btn btn-default btn-sm" onclick="logout()">Sign out</button>
+    </div>
+  </nav>
+
+  <div class="wrap" style="max-width:760px">
+    <div class="page-title">People</div>
+
+    <div class="search-wrap">
+      <span class="search-icon">⌕</span>
+      <input type="text" id="search" placeholder="Search by username..." oninput="filterUsers(this.value)">
+    </div>
+
+    <div class="section-label" id="results-label">All users</div>
+    <div id="users-list"><div class="spinner"></div></div>
+  </div>
+
+  <div id="toast"></div>
+  <script src="app.js"></script>
+  <script>
+    let myId, allUsers = [];
+
+    (async () => {
+      const me = await guardAuth();
+      myId = me.userId;
+      document.getElementById('nav-user').textContent = '@' + me.username;
+      document.getElementById('nav-profile').href = '/profile?id=' + me.userId;
+      allUsers = await API('/api/users');
+      render(allUsers.filter(u => u.id !== myId));
+    })();
+
+    function filterUsers(q) {
+      const filtered = allUsers.filter(u =>
+        u.id !== myId && u.username.toLowerCase().includes(q.toLowerCase())
+      );
+      document.getElementById('results-label').textContent =
+        q ? `Results for "${q}" — ${filtered.length} found` : 'All users';
+      render(filtered);
+    }
+
+    function render(users) {
+      const list = document.getElementById('users-list');
+      list.innerHTML = users.length
+        ? users.map(u => `
+          <div class="user-card">
+            <a href="/profile?id=${u.id}">${avatar(u, 'av-md')}</a>
+            <div class="user-card-info">
+              <div class="user-card-name" onclick="location.href='/profile?id=${u.id}'">${u.username}</div>
+              <div class="user-card-handle">@${u.username}</div>
+              ${u.bio ? `<div class="user-card-bio">${escHtml(u.bio)}</div>` : ''}
+            </div>
+            <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
+              <button class="follow-btn" onclick="location.href='/profile?id=${u.id}'">View profile</button>
+              <span style="font-size:11px;color:var(--text-3)">${u.followers_count} followers</span>
+            </div>
+          </div>`).join('')
+        : `<div class="empty"><div class="ico">🔍</div><p>No users found.</p></div>`;
+    }
+
+    async function logout() {
+      await API('/api/auth/logout', { method: 'POST' });
+      location.href = '/';
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aura — Feed</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav>
+    <a class="brand" href="/feed">
+      <span class="brand-icon">A</span> Aura
+    </a>
+    <div class="nav-links">
+      <a href="/feed" class="active">Feed</a>
+      <a href="/explore">Explore</a>
+      <a href="#" id="nav-profile">Profile</a>
+    </div>
+    <div class="nav-right">
+      <span class="nav-badge mono" id="nav-user"></span>
+      <button class="btn btn-default btn-sm" onclick="logout()">Sign out</button>
+    </div>
+  </nav>
+
+  <div class="wrap">
+    <div class="two-col">
+      <!-- Main feed -->
+      <div>
+        <!-- Composer -->
+        <div class="panel composer">
+          <div class="panel-header">
+            <span class="panel-title">New post</span>
+            <span class="char-count" id="char">0 / 280</span>
+          </div>
+          <div class="composer-body">
+            <textarea id="post-content" placeholder="What's on your mind? Share code, ideas, questions..."
+              maxlength="280" oninput="document.getElementById('char').textContent=this.value.length+' / 280'"></textarea>
+          </div>
+          <div class="composer-footer">
+            <input id="post-img" type="url" placeholder="Image URL (optional)">
+            <button class="btn btn-primary btn-sm" onclick="createPost()">Publish</button>
+          </div>
+        </div>
+
+        <div class="section-label">Latest posts</div>
+        <div id="feed-list"><div class="spinner"></div></div>
+      </div>
+
+      <!-- Sidebar -->
+      <div class="sidebar">
+        <div class="panel">
+          <div class="panel-header"><span class="panel-title">Suggested people</span></div>
+          <div class="panel-body" id="suggest-list">
+            <div class="spinner" style="width:20px;height:20px;margin:12px auto"></div>
+          </div>
+        </div>
+        <div class="panel" id="my-stats-panel" style="display:none">
+          <div class="panel-header"><span class="panel-title">Your stats</span></div>
+          <div class="panel-body" id="my-stats"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+  <script src="app.js"></script>
+  <script>
+    let myId;
+
+    (async () => {
+      const me = await guardAuth();
+      myId = me.userId;
+      document.getElementById('nav-user').textContent = '@' + me.username;
+      document.getElementById('nav-profile').href = '/profile?id=' + me.userId;
+      loadFeed();
+      loadSuggested();
+      loadMyStats();
+    })();
+
+    async function loadFeed() {
+      const list  = document.getElementById('feed-list');
+      const posts = await API('/api/posts/feed');
+      list.innerHTML = posts.length
+        ? posts.map(p => postHTML(p, myId)).join('')
+        : `<div class="empty">
+            <div class="ico">📭</div>
+            <p>Your feed is empty. Follow people to see their posts.</p>
+            <a href="/explore" class="btn btn-default btn-sm" style="margin-top:12px">Browse people</a>
+           </div>`;
+    }
+
+    async function loadSuggested() {
+      const users  = await API('/api/users');
+      const others = users.filter(u => u.id !== myId).slice(0, 6);
+      document.getElementById('suggest-list').innerHTML = others.length
+        ? others.map(u => `
+            <a class="u-row" href="/profile?id=${u.id}">
+              ${avatar(u, 'av-sm')}
+              <div style="flex:1;min-width:0">
+                <div class="u-row-name">${u.username}</div>
+                <div class="u-row-sub">${u.followers_count} followers</div>
+              </div>
+            </a>`).join('')
+        : '<p style="font-size:12px;color:var(--text-3)">No other users yet.</p>';
+    }
+
+    async function loadMyStats() {
+      try {
+        const u = await API('/api/users/' + myId);
+        const panel = document.getElementById('my-stats-panel');
+        document.getElementById('my-stats').innerHTML = `
+          <div class="profile-stats">
+            <div class="stat"><span class="stat-n">${u.followers_count}</span><span class="stat-l">followers</span></div>
+            <div class="stat"><span class="stat-n">${u.following_count}</span><span class="stat-l">following</span></div>
+          </div>`;
+        panel.style.display = 'block';
+      } catch {}
+    }
+
+    async function createPost() {
+      const content   = document.getElementById('post-content').value.trim();
+      const image_url = document.getElementById('post-img').value.trim();
+      if (!content) return toast('Write something first.', 'err');
+      try {
+        await API('/api/posts', { method: 'POST', body: JSON.stringify({ content, image_url }) });
+        document.getElementById('post-content').value = '';
+        document.getElementById('post-img').value = '';
+        document.getElementById('char').textContent = '0 / 280';
+        toast('Post published.');
+        loadFeed();
+      } catch (e) { toast(e.message, 'err'); }
+    }
+
+    async function logout() {
+      await API('/api/auth/logout', { method: 'POST' });
+      location.href = '/';
+    }
+  </script>
+</body>
+</html>

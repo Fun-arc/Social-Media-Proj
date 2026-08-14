@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aura — Profile</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav>
+    <a class="brand" href="/feed">
+      <span class="brand-icon">A</span> Aura
+    </a>
+    <div class="nav-links">
+      <a href="/feed">Feed</a>
+      <a href="/explore">Explore</a>
+      <a href="#" id="nav-profile" class="active">Profile</a>
+    </div>
+    <div class="nav-right">
+      <span class="nav-badge mono" id="nav-user"></span>
+      <button class="btn btn-default btn-sm" onclick="logout()">Sign out</button>
+    </div>
+  </nav>
+
+  <div class="wrap" style="max-width:720px">
+    <div id="profile-header"><div class="spinner"></div></div>
+
+    <div class="section-label" id="posts-label" style="margin-top:20px"></div>
+    <div id="user-posts"><div class="spinner"></div></div>
+  </div>
+
+  <div id="toast"></div>
+  <script src="app.js"></script>
+  <script>
+    const uid = new URLSearchParams(location.search).get('id');
+    let myId;
+
+    (async () => {
+      const me = await guardAuth();
+      myId = me.userId;
+      document.getElementById('nav-user').textContent = '@' + me.username;
+      document.getElementById('nav-profile').href = '/profile?id=' + me.userId;
+      if (!uid) return location.href = '/profile?id=' + me.userId;
+      loadProfile();
+      loadPosts();
+    })();
+
+    async function loadProfile() {
+      const u    = await API(`/api/users/${uid}`);
+      const isMe = u.id == myId;
+      document.title = `Aura — @${u.username}`;
+
+      document.getElementById('profile-header').innerHTML = `
+        <div class="profile-header">
+          <div class="profile-top">
+            ${avatar(u, 'av-lg')}
+            <div class="profile-info">
+              <div class="profile-name">${u.username}</div>
+              <div class="profile-handle">@${u.username}</div>
+              ${u.bio ? `<div class="profile-bio">${escHtml(u.bio)}</div>` : ''}
+              <div class="profile-stats">
+                <div class="stat">
+                  <span class="stat-n">${u.followers_count}</span>
+                  <span class="stat-l">followers</span>
+                </div>
+                <div class="stat">
+                  <span class="stat-n">${u.following_count}</span>
+                  <span class="stat-l">following</span>
+                </div>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:flex-start">
+              ${isMe
+                ? `<button class="btn btn-default btn-sm" onclick="editProfile()">Edit profile</button>`
+                : `<button class="follow-btn ${u.i_follow ? 'following' : ''}" id="follow-btn"
+                    onclick="toggleFollow(${u.id}, ${!!u.i_follow})">
+                    ${u.i_follow ? 'Following' : 'Follow'}
+                   </button>`}
+            </div>
+          </div>
+        </div>`;
+      document.getElementById('posts-label').textContent = isMe ? 'Your posts' : `Posts by @${u.username}`;
+    }
+
+    async function loadPosts() {
+      const posts = await API(`/api/posts/user/${uid}`);
+      document.getElementById('user-posts').innerHTML = posts.length
+        ? posts.map(p => postHTML(p, myId)).join('')
+        : `<div class="empty"><div class="ico">📝</div><p>No posts yet.</p></div>`;
+    }
+
+    async function toggleFollow(id, isFollowing) {
+      const method = isFollowing ? 'DELETE' : 'POST';
+      await API(`/api/users/${id}/follow`, { method });
+      toast(isFollowing ? 'Unfollowed.' : 'Now following!');
+      loadProfile();
+    }
+
+    function editProfile() {
+      const bio    = prompt('Update bio (leave blank to clear):',
+        document.querySelector('.profile-bio')?.textContent || '');
+      const avUrl  = prompt('Avatar image URL (leave blank to keep current):');
+      if (bio === null) return; // cancelled
+      API('/api/users/me/profile', {
+        method: 'PUT',
+        body: JSON.stringify({ bio, avatar_url: avUrl || '' })
+      }).then(() => { toast('Profile updated.'); loadProfile(); })
+        .catch(e => toast(e.message, 'err'));
+    }
+
+    async function logout() {
+      await API('/api/auth/logout', { method: 'POST' });
+      location.href = '/';
+    }
+  </script>
+</body>
+</html>

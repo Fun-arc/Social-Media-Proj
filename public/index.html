@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aura — Sign in</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="auth-wrap">
+    <div class="auth-box">
+      <div class="auth-logo">
+        <div class="logo-mark">A</div>
+        <h1>Welcome to Aura</h1>
+        <p>A social platform for developers</p>
+      </div>
+
+      <div class="auth-card">
+        <div class="auth-tabs">
+          <button class="tab-btn active" id="tab-login" onclick="switchTab('login')">Sign in</button>
+          <button class="tab-btn" id="tab-reg" onclick="switchTab('register')">Create account</button>
+        </div>
+
+        <form id="login-form" onsubmit="doLogin(event)">
+          <div class="form-group">
+            <label for="loginEmail">Email address</label>
+            <input id="loginEmail" type="email" placeholder="you@example.com" required autocomplete="email">
+          </div>
+          <div class="form-group">
+            <label for="loginPass">Password</label>
+            <input id="loginPass" type="password" placeholder="Enter your password" required autocomplete="current-password">
+          </div>
+          <button type="submit" class="btn btn-primary btn-full" id="loginBtn">Sign in</button>
+        </form>
+
+        <form id="reg-form" class="hidden" onsubmit="doRegister(event)">
+          <div class="form-group">
+            <label for="regUser">Username</label>
+            <input id="regUser" type="text" placeholder="yourname" required minlength="3" maxlength="30" autocomplete="username">
+          </div>
+          <div class="form-group">
+            <label for="regEmail">Email address</label>
+            <input id="regEmail" type="email" placeholder="you@example.com" required autocomplete="email">
+          </div>
+          <div class="form-group">
+            <label for="regPass">Password <span class="text-muted">(min 6 chars)</span></label>
+            <input id="regPass" type="password" placeholder="Create a password" required minlength="6" autocomplete="new-password">
+          </div>
+          <div class="form-group">
+            <label for="regBio">Bio <span class="text-muted">(optional)</span></label>
+            <input id="regBio" type="text" placeholder="What do you work on?">
+          </div>
+          <button type="submit" class="btn btn-primary btn-full" id="regBtn">Create account</button>
+        </form>
+      </div>
+
+      <p style="text-align:center;margin-top:14px;font-size:12px;color:var(--text-3)">
+        By continuing, you agree to our Terms of Service
+      </p>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    // Redirect if already logged in
+    fetch('/api/auth/me', { credentials: 'include' })
+      .then(r => r.json())
+      .then(d => { if (d.userId) location.href = '/feed'; })
+      .catch(() => {});
+
+    function switchTab(t) {
+      const isLogin = t === 'login';
+      document.getElementById('login-form').classList.toggle('hidden', !isLogin);
+      document.getElementById('reg-form').classList.toggle('hidden', isLogin);
+      document.getElementById('tab-login').classList.toggle('active', isLogin);
+      document.getElementById('tab-reg').classList.toggle('active', !isLogin);
+    }
+
+    async function doLogin(e) {
+      e.preventDefault();
+      const btn = document.getElementById('loginBtn');
+      btn.textContent = 'Signing in...'; btn.disabled = true;
+      try {
+        const res  = await fetch('/api/auth/login', {
+          method: 'POST', credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email:    document.getElementById('loginEmail').value,
+            password: document.getElementById('loginPass').value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        location.href = '/feed';
+      } catch (err) {
+        showToast(err.message);
+        btn.textContent = 'Sign in'; btn.disabled = false;
+      }
+    }
+
+    async function doRegister(e) {
+      e.preventDefault();
+      const btn = document.getElementById('regBtn');
+      btn.textContent = 'Creating...'; btn.disabled = true;
+      try {
+        const res  = await fetch('/api/auth/register', {
+          method: 'POST', credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: document.getElementById('regUser').value,
+            email:    document.getElementById('regEmail').value,
+            password: document.getElementById('regPass').value,
+            bio:      document.getElementById('regBio').value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        location.href = '/feed';
+      } catch (err) {
+        showToast(err.message);
+        btn.textContent = 'Create account'; btn.disabled = false;
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.createElement('div');
+      el.className = 'toast toast-err'; el.textContent = msg;
+      document.getElementById('toast').appendChild(el);
+      setTimeout(() => el.remove(), 4000);
+    }
+  </script>
+</body>
+</html>
